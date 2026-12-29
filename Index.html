@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mes factures</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f7;color:#17212b;font:16px/1.5 system-ui,sans-serif}
+header{background:#12344d;color:#fff;padding:18px 16px}
+header h1{font-size:20px;margin:0}
+main{max-width:640px;margin:auto;padding:12px 12px 96px}
+.card{background:#fff;border:1px solid #dfe5ea;border-radius:12px;padding:16px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}
+label{display:block;font-size:14px;color:#51606e;margin:12px 0 4px}
+input,select{width:100%;height:46px;font-size:16px;padding:0 10px;border:1px solid #b9c4cd;border-radius:8px;background:#fff;color:#17212b}
+button{min-height:44px;padding:0 12px;font-size:15px;border:1px solid #b9c4cd;border-radius:8px;background:#fff;color:#17212b}
+.main{width:100%;margin-top:14px;background:#12344d;color:#fff;border:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.grid .card{margin:0}
+.big{font-size:20px;font-weight:600}
+.small{font-size:14px;color:#51606e}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;overflow-wrap:anywhere}
+.item{border-top:1px solid #e6ebef;padding:10px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.paid{color:#176b3a}.late{color:#b3261e}.due{color:#8a5a00}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #dfe5ea;display:flex}
+nav button{flex:1;border:0;border-radius:0;min-height:60px;padding:0;font-size:13px}
+nav button[aria-pressed=true]{color:#0b5c94;font-weight:600;box-shadow:inset 0 3px #0b5c94}
+[hidden]{display:none!important}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}.card{border:0}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Mes factures</h1></header>
+<main>
+<section id="home">
+  <div class="grid">
+    <div class="card"><div class="small">À recevoir</div><div class="big" id="hDue"></div></div>
+    <div class="card"><div class="small">En retard</div><div class="big late" id="hLate"></div></div>
+    <div class="card"><div class="small">Profit de l'année</div><div class="big" id="hProfit"></div></div>
+    <div class="card"><div class="small">Taxes de l'année</div><div class="big" id="hTax"></div></div>
+  </div>
+  <div class="card"><h2>Factures à encaisser</h2><div id="hList"></div></div>
+</section>
+
+<section id="inv" hidden>
+  <form class="card" id="iForm">
+    <h2>Nouvelle facture</h2>
+    <label for="iName">Client</label><input id="iName" required maxlength="100">
+    <label for="iDesc">Description</label><input id="iDesc" required maxlength="200" value="Entretien ménager">
+    <label for="iAmt">Montant avant taxes ($)</label><input id="iAmt" required inputmode="decimal">
+    <label for="iDate">Date de la facture</label><input id="iDate" type="date" required>
+    <label for="iDue">Payable le</label><input id="iDue" type="date" required>
+    <button class="main">Créer la facture</button>
+  </form>
+  <div class="card">
+    <h2>Registre des factures</h2>
+    <label for="find">Chercher</label><input id="find">
+    <label for="filter">Statut</label>
+    <select id="filter"><option value="all">Toutes</option><option value="late">En retard</option><option value="due">À recevoir</option><option value="paid">Payées</option></select>
+    <div id="iList" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section id="exp" hidden>
+  <form class="card" id="eForm">
+    <h2>Nouvelle dépense</h2>
+    <label for="eName">Fournisseur</label><input id="eName" required maxlength="100">
+    <label for="eCat">Catégorie</label>
+    <select id="eCat"><option>Produits</option><option>Équipement</option><option>Essence</option><option>Téléphone</option><option>Assurance</option><option>Autre</option></select>
+    <label for="eAmt">Total payé ($)</label><input id="eAmt" required inputmode="decimal">
+    <label for="eTax">TPS et TVQ incluses?</label>
+    <select id="eTax"><option value="1">Oui</option><option value="0">Non</option></select>
+    <label for="eDate">Date</label><input id="eDate" type="date" required>
+    <button class="main">Ajouter la dépense</button>
+  </form>
+  <div class="card"><h2>Mes dépenses</h2><div id="eList"></div></div>
+</section>
+
+<section id="tax" hidden>
+  <div class="card">
+    <h2>Estimation des taxes</h2>
+    <label for="year">Année</label><select id="year"></select>
+    <div id="tBox" style="margin-top:12px"></div>
+    <p class="small">Estimation à faire vérifier par un comptable.</p>
+  </div>
+  <div class="card"><h2>Seuil de 30 000 $</h2><div id="limit"></div></div>
+</section>
+
+<section id="set" hidden>
+  <form class="card" id="sForm">
+    <h2>Mon entreprise</h2>
+    <label for="sName">Nom</label><input id="sName" maxlength="100">
+    <label for="sContact">Adresse, téléphone ou courriel</label><input id="sContact" maxlength="200">
+    <label for="sReg">Inscrite à la TPS et à la TVQ?</label>
+    <select id="sReg"><option value="0">Non</option><option value="1">Oui</option></select>
+    <label for="sTps">Numéro de TPS</label><input id="sTps" maxlength="30">
+    <label for="sTvq">Numéro de TVQ</label><input id="sTvq" maxlength="30">
+    <button class="main">Enregistrer</button>
+  </form>
+  <div class="card">
+    <h2>Copie de sauvegarde</h2>
+    <button class="main" id="backup" type="button">Télécharger mes données</button>
+    <label for="restore">Restaurer une copie</label>
+    <input id="restore" type="file" accept=".json,application/json" style="padding-top:9px">
+  </div>
+</section>
+
+<section id="view" hidden></section>
+</main>
+
+<nav id="nav">
+<button data-v="home">Accueil</button><button data-v="inv">Factures</button><button data-v="exp">Dépenses</button><button data-v="tax">Taxes</button><button data-v="set">Réglages</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'mes-factures-v1';
+const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+const money = x => new Intl.NumberFormat('fr-CA', {style:'currency', currency:'CAD'}).format(x);
+const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const today = () => iso(new Date());
+const parse = v => r2(Number(v.replace(/[\s$]/g,'').replace(',','.')));
+const sum = (a, f) => r2(a.reduce((s, x) => s + f(x), 0));
+const empty = () => ({next:1, inv:[], exp:[], set:{name:'', contact:'', reg:false, tps:'', tvq:''}});
+
+function valid(d) {
+  const nums = (x, keys) => keys.every(k => Number.isFinite(x[k]));
+  return d && Number.isInteger(d.next) && d.set && Array.isArray(d.inv) && Array.isArray(d.exp) &&
+    d.inv.every(i => i && nums(i, ['id','amt','g','q']) && typeof i.name === 'string' && typeof i.date === 'string' && typeof i.due === 'string') &&
+    d.exp.every(e => e && nums(e, ['id','total','g','q']) && typeof e.name === 'string' && typeof e.date === 'string');
+}
+
+let D = empty();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (valid(saved)) D = saved;
+} catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(D)); }
+  catch (e) { alert("Impossible d'enregistrer sur cet appareil."); }
+  draw();
+}
+
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function line(a, b, cls) {
+  const n = el('div', null, 'row ' + (cls || ''));
+  n.append(el('span', a), el('span', b));
+  return n;
+}
+function btn(text, fn) {
+  const b = el('button', text);
+  b.type = 'button';
+  b.onclick = fn;
+  return b;
+}
+
+const total = i => r2(i.amt + i.g + i.q);
+const num = i => 'F-' + String(i.id).padStart(4, '0');
+const state = i => i.paid ? 'paid' : i.due < today() ? 'late' : 'due';
+const names = {paid:'Payée', late:'En retard', due:'À recevoir'};
+
+function invoiceRow(i) {
+  const n = el('div', null, 'item'), s = state(i);
+  n.append(line(i.name, money(total(i)), 'big'));
+  n.append(line(num(i) + ' · payable le ' + i.due, names[s], 'small ' + s));
+  const a = el('div', null, 'acts');
+  a.append(btn('Voir', () => openInvoice(i)));
+  a.append(btn(i.paid ? 'Remettre à payer' : 'Marquer payée', () => { i.paid = i.paid ? '' : today(); save(); }));
+  a.append(btn('Supprimer', () => {
+    if (confirm('Supprimer définitivement ' + num(i) + '?')) { D.inv = D.inv.filter(x => x !== i); save(); }
+  }));
+  n.append(a);
+  return n;
+}
+function expenseRow(e) {
+  const n = el('div', null, 'item');
+  n.append(line(e.name, money(e.total), 'big'), el('div', e.cat + ' · ' + e.date, 'small'));
+  const a = el('div', null, 'acts');
+  a.append(btn('Supprimer', () => {
+    if (confirm('Supprimer cette dépense?')) { D.exp = D.exp.filter(x => x !== e); save(); }
+  }));
+  n.append(a);
+  return n;
+}
+function list(id, rows, msg) {
+  $(id).replaceChildren(...(rows.length ? rows : [el('p', msg, 'small')]));
+}
+function yearData(y) {
+  const I = D.inv.filter(i => i.date.startsWith(y)), E = D.exp.filter(e => e.date.startsWith(y));
+  const t = {g:sum(I, i => i.g), q:sum(I, i => i.q), cg:sum(E, e => e.g), cq:sum(E, e => e.q)};
+  t.net = r2(t.g + t.q - t.cg - t.cq);
+  t.profit = r2(sum(I, i => i.amt) - sum(E, e => e.total - e.g - e.q));
+  return t;
+}
+const quarter = d => { const p = d.split('-').map(Number); return p[0] * 4 + Math.floor((p[1] - 1) / 3); };
+
+function draw() {
+  $('title').textContent = D.set.name || 'Mes factures';
+  const unpaid = D.inv.filter(i => !i.paid), now = String(new Date().getFullYear()), t = yearData(now);
+  $('hDue').textContent = money(sum(unpaid, total));
+  $('hLate').textContent = money(sum(unpaid.filter(i => state(i) === 'late'), total));
+  $('hProfit').textContent = money(t.profit);
+  $('hTax').textContent = money(t.net);
+  list('hList', [...unpaid].sort((a, b) => a.due.localeCompare(b.due)).map(invoiceRow), 'Aucune facture à encaisser.');
+
+  const f = $('find').value.trim().toLowerCase(), s = $('filter').value;
+  list('iList', D.inv.filter(i => (s === 'all' || state(i) === s) && (i.name + ' ' + num(i)).toLowerCase().includes(f)).reverse().map(invoiceRow), 'Aucune facture trouvée.');
+  list('eList', [...D.exp].reverse().map(expenseRow), 'Aucune dépense.');
+
+  const years = [...new Set([now, ...D.inv.map(i => i.date.slice(0,4)), ...D.exp.map(e => e.date.slice(0,4))])].sort().reverse();
+  const chosen = years.includes($('year').value) ? $('year').value : now;
+  $('year').replaceChildren(...years.map(y => { const o = el('option', y); o.value = y; return o; }));
+  $('year').value = chosen;
+  const x = yearData(chosen);
+  $('tBox').replaceChildren(
+    line('TPS facturée', money(x.g)), line('TPS payée (CTI)', '− ' + money(x.cg)),
+    line('TVQ facturée', money(x.q)), line('TVQ payée (RTI)', '− ' + money(x.cq)),
+    line(x.net < 0 ? 'Remboursement estimé' : 'Total à remettre', money(Math.abs(x.net)), 'big'));
+
+  const q = quarter(today());
+  const sales = sum(D.inv.filter(i => quarter(i.date) <= q && quarter(i.date) > q - 4), i => i.amt);
+  $('limit').replaceChildren(
+    line('Ventes, 4 derniers trimestres', money(sales), 'big'),
+    el('p', D.set.reg ? 'Entreprise déjà inscrite.' : sales > 30000 ? 'Seuil dépassé : vérifie ton inscription sans attendre.' : sales >= 22500 ? 'Le seuil approche : renseigne-toi sur ton inscription.' : 'Sous le seuil.', 'small'));
+}
+
+function show(v) {
+  ['home','inv','exp','tax','set','view'].forEach(s => $(s).hidden = s !== v);
+  $('nav').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  scrollTo(0, 0);
+}
+function openInvoice(i) {
+  const c = el('div', null, 'card'), b = i.biz || D.set;
+  c.append(el('h2', b.name || 'Mon entreprise'), el('p', b.contact || '', 'small'));
+  c.append(line('Facture', num(i)), line('Date', i.date), line('Payable le', i.due), line('Client', i.name));
+  c.append(el('hr'), line(i.desc || 'Service', money(i.amt)));
+  if (i.g || i.q) {
+    c.append(line('TPS (5 %) ' + (b.tps || ''), money(i.g)), line('TVQ (9,975 %) ' + (b.tvq || ''), money(i.q)));
+  }
+  c.append(line('Total', money(total(i)), 'big'));
+  if (i.paid) c.append(el('p', 'Payée le ' + i.paid, 'paid'));
+  const a = el('div', null, 'acts noprint');
+  a.append(btn('Imprimer ou PDF', () => print()), btn('Retour', () => show('inv')));
+  $('view').replaceChildren(c, a);
+  show('view');
+}
+
+function dates() {
+  const d = new Date();
+  $('iDate').value = $('eDate').value = iso(d);
+  d.setDate(d.getDate() + 30);
+  $('iDue').value = iso(d);
+}
+function fillSettings() {
+  $('sName').value = D.set.name || ''; $('sContact').value = D.set.contact || '';
+  $('sReg').value = D.set.reg ? '1' : '0';
+  $('sTps').value = D.set.tps || ''; $('sTvq').value = D.set.tvq || '';
+}
+
+$('iForm').onsubmit = e => {
+  e.preventDefault();
+  const amt = parse($('iAmt').value), name = $('iName').value.trim();
+  if (!name || !(amt > 0)) return alert('Entre un client et un montant valide.');
+  if ($('iDue').value < $('iDate').value) return alert("L'échéance doit suivre la date de la facture.");
+  if (D.set.reg && !(D.set.tps && D.set.tvq)) return alert('Entre tes numéros de TPS et de TVQ dans Réglages.');
+  D.inv.push({id:D.next++, name, desc:$('iDesc').value.trim(), amt, g:D.set.reg ? r2(amt * .05) : 0, q:D.set.reg ? r2(amt * .09975) : 0, date:$('iDate').value, due:$('iDue').value, paid:'', biz:{...D.set}});
+  $('iName').value = $('iAmt').value = $('find').value = '';
+  $('filter').value = 'all';
+  save();
+  openInvoice(D.inv[D.inv.length - 1]);
+};
+$('eForm').onsubmit = e => {
+  e.preventDefault();
+  const t = parse($('eAmt').value), name = $('eName').value.trim();
+  if (!name || !(t > 0)) return alert('Entre un fournisseur et un montant valide.');
+  let g = 0, q = 0;
+  if (D.set.reg && $('eTax').value === '1') { const base = r2(t / 1.14975); g = r2(base * .05); q = r2(t - base - g); }
+  D.exp.push({id:Date.now(), name, cat:$('eCat').value, total:t, g, q, date:$('eDate').value});
+  $('eName').value = $('eAmt').value = '';
+  save();
+};
+$('sForm').onsubmit = e => {
+  e.preventDefault();
+  D.set = {name:$('sName').value.trim(), contact:$('sContact').value.trim(), reg:$('sReg').value === '1', tps:$('sTps').value.trim(), tvq:$('sTvq').value.trim()};
+  save();
+  alert('Réglages enregistrés.');
+};
+$('backup').onclick = () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(D)], {type:'application/json'}));
+  a.href = url; a.download = 'mes-factures-' + today() + '.json';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
+$('restore').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!valid(d)) throw 0;
+    if (confirm('Remplacer toutes les données actuelles?')) { D = d; save(); fillSettings(); }
+  } catch (x) { alert('Ce fichier ne fonctionne pas.'); }
+  e.target.value = '';
+};
+$('find').oninput = $('filter').onchange = $('year').onchange = draw;
+$('nav').querySelectorAll('button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+dates(); fillSettings(); draw(); show('home');
+</script>
+</body>
+</html>
